@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent ID DCA — Kế hoạch mua định kỳ bị khóa bởi policy on-chain</title>
+<style>
+  :root { --bg:#0b0e11; --card:#151a1e; --line:#2b3138; --txt:#eaecef; --mut:#9aa4ae; --gold:#f0b90b; --green:#0ecb81; --red:#f6465d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  .wrap { max-width:860px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:28px; margin:8px 0 4px; }
+  h1 .gold { color:var(--gold); }
+  .sub { color:var(--mut); margin:0 0 20px; line-height:1.5; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .card h2 { font-size:16px; margin:0 0 12px; }
+  label { display:block; font-size:13px; color:var(--mut); margin:10px 0 4px; }
+  input, select { width:100%; padding:10px; border-radius:8px; border:1px solid var(--line); background:#0e1216; color:var(--txt); font-size:14px; }
+  button { padding:10px 16px; border-radius:8px; border:0; background:var(--gold); color:#181a20; font-weight:600; cursor:pointer; font-size:14px; }
+  button.secondary { background:#2b3138; color:var(--txt); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:end; }
+  .row > div { flex:1; min-width:160px; }
+  .badge { display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:600; }
+  .badge.ok { background:rgba(14,203,129,.15); color:var(--green); }
+  .badge.no { background:rgba(246,70,93,.15); color:var(--red); }
+  .badge.wait { background:rgba(240,185,11,.15); color:var(--gold); }
+  .big { font-size:34px; font-weight:700; }
+  .mut { color:var(--mut); font-size:13px; }
+  .bar { height:10px; background:#0e1216; border-radius:999px; overflow:hidden; margin-top:8px; }
+  .bar > div { height:100%; background:var(--gold); width:0%; transition:width .4s; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+  th { color:var(--mut); font-weight:500; }
+  .mono { font-family:ui-monospace,Menlo,monospace; font-size:12px; word-break:break-all; }
+  #log { white-space:pre-wrap; font-size:12px; color:var(--mut); max-height:140px; overflow:auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Agent ID <span class="gold">DCA</span></h1>
+  <p class="sub"><b>Bạn giao ví cho AI agent mua định kỳ. Trần chi tiêu của agent được ghi công khai theo tên Agent ID — ai cũng kiểm được agent có giữ lời hay không.</b></p>
+  <p class="sub">Đăng ký một kế hoạch mua định kỳ (DCA) có <b>trần chi tiêu ghi công khai trên BNB Chain</b>.
+  Chỉ ví có <b>Agent ID</b> (.ai) mới đăng ký được. Trần đã đăng ký là cam kết công khai để ai cũng kiểm chứng được agent của bạn có chi quá trần hay không — contract không giữ tiền của ai.</p>
+
+  <div class="card">
+    <h2>1 · Ví của bạn</h2>
+    <div class="row">
+      <div><label>Địa chỉ ví (0x…)</label><input id="addr" placeholder="0x…"></div>
+      <div style="flex:0"><button id="btnConnect">Nối ví</button></div>
+      <div style="flex:0"><button id="btnCheck" class="secondary">Kiểm tra địa chỉ này</button></div>
+    </div>
+    <p style="margin:12px 0 0">Trạng thái Agent ID: <span id="agentIdBadge" class="badge wait">chưa kiểm tra</span>
+    <span id="planInfo" class="mut"></span></p>
+  </div>
+
+  <div class="card">
+    <h2>2 · Tiến độ cộng đồng</h2>
+    <div><span class="big" id="pCount">–</span> <span class="mut">/ 30 địa chỉ Agent ID đã tham gia (điều kiện track Innovation)</span></div>
+    <div class="bar"><div id="pBar"></div></div>
+    <p class="mut" id="pNote">Đang đọc từ contract…</p>
+  </div>
+
+  <div class="card">
+    <h2>3 · Đăng ký kế hoạch DCA</h2>
+    <div class="row">
+      <div><label>Token muốn mua (địa chỉ contract)</label><input id="fToken" placeholder="0x…"></div>
+      <div><label>Token chi — trần đo bằng token này (vd USDT)</label><input id="fSpend" placeholder="0x…"></div>
+      <div><label>Token dùng để chi (địa chỉ contract — trần tính bằng token này)</label><input id="fSpend" placeholder="0x…"></div>
+      <div><label>Trần mỗi kỳ (đơn vị nhỏ nhất của token chi)</label><input id="fCap" type="number" min="1" value="50000000000000000000"><p class="mut" id="capHint" style="margin:4px 0 0"></p></div>
+      <div><label>Chu kỳ</label>
+        <select id="fPeriod">
+          <option value="86400">Mỗi ngày</option>
+          <option value="604800">Mỗi tuần</option>
+          <option value="2592000">Mỗi 30 ngày</option>
+        </select></div>
+    </div>
+    <p style="margin-top:12px">
+      <button id="btnRegister" disabled>Đăng ký plan</button>
+      <button id="btnCheckIn" disabled>Check-in hôm nay</button>
+      <button id="btnCancel" class="secondary" disabled>Huỷ plan</button>
+    </p>
+    <p class="mut">Nút chỉ bật khi ví đã nối có Agent ID. Mọi thao tác đều là giao dịch on-chain thật.</p>
+  </div>
+
+  <div class="card">
+    <h2>4 · Bảng tham gia</h2>
+    <table>
+      <thead><tr><th>Địa chỉ</th><th>Streak check-in</th><th>Tổng check-in</th><th>Plan đang chạy</th></tr></thead>
+      <tbody id="board"><tr><td colspan="4" class="mut">Đang đọc…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Nhật ký</h2>
+    <div id="log"></div>
+  </div>
+
+  <p class="mut">Môi trường: <span id="envName" class="mono"></span> · Contract DCA: <span id="dcaAddr" class="mono"></span> · Registry Agent ID: <span id="regAddr" class="mono"></span></p>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
